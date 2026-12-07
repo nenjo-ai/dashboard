@@ -16,7 +16,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { Input } from "@/components/ui/Input";
 import { Label } from "@/components/ui/Label";
 import { toast } from "@/lib/toast";
-import type { McpServer } from "@/lib/types";
+import type { McpServer, McpEnvField } from "@/lib/types";
 import { resourceSlug } from "@/lib/resourceSlug";
 import { registryInstallPlan } from "@/lib/mcpRegistry";
 
@@ -223,6 +223,22 @@ function McpServerCard({
         </code>
       </div>
 
+      {/* Auth fields from the declared env schema */}
+      {server.env_schema.length > 0 && (
+        <div className="mt-1.5 flex flex-wrap items-center gap-1">
+          {server.env_schema.map((field) => (
+            <span
+              key={field.key}
+              title={field.label ? `${field.label}${field.required ? " (required)" : ""}` : undefined}
+              className="theme-surface-muted theme-text-muted inline-flex rounded-sm px-1.5 py-0.5 font-mono text-[10px]"
+            >
+              {field.key}
+              {field.required && <span className="ml-0.5 text-flag-red-500">*</span>}
+            </span>
+          ))}
+        </div>
+      )}
+
       {/* Description */}
       <p className="mt-2 flex-1 text-xs text-gray-500 dark:text-gray-400 line-clamp-3 leading-relaxed">
         {server.description || "\u00A0"}
@@ -256,6 +272,9 @@ function McpServerFormModal({
   const [command, setCommand] = useState(server?.command ?? "");
   const [args, setArgs] = useState((server?.args ?? []).join(" "));
   const [url, setUrl] = useState(server?.url ?? "");
+  const [envFields, setEnvFields] = useState<McpEnvField[]>(
+    () => (server?.env_schema ?? []).map((field) => ({ ...field })),
+  );
   const [saving, setSaving] = useState(false);
 
   // Reset form when server changes
@@ -264,6 +283,13 @@ function McpServerFormModal({
   const handleSave = useCallback(async () => {
     setSaving(true);
     try {
+      const envSchema = envFields
+        .map((field) => ({
+          key: field.key.trim(),
+          label: field.label.trim() || field.key.trim(),
+          required: field.required,
+        }))
+        .filter((field) => field.key.length > 0);
       if (isEdit && server) {
         await updateMcpServer(server.id, {
           name: name.trim() || undefined,
@@ -272,6 +298,7 @@ function McpServerFormModal({
           command: transport === "stdio" ? command.trim() || undefined : undefined,
           args: transport === "stdio" && args.trim() ? args.trim().split(/\s+/) : undefined,
           url: transport === "http" ? url.trim() || undefined : undefined,
+          env_schema: envSchema,
         });
       } else {
         await createMcpServer({
@@ -282,6 +309,7 @@ function McpServerFormModal({
           args: transport === "stdio" && args.trim() ? args.trim().split(/\s+/) : undefined,
           url: transport === "http" ? url.trim() : undefined,
           description: description.trim() || undefined,
+          env_schema: envSchema,
         });
       }
       toast.success(isEdit ? "MCP server updated." : "MCP server added.");
@@ -291,7 +319,7 @@ function McpServerFormModal({
     } finally {
       setSaving(false);
     }
-  }, [isEdit, server, slug, name, description, transport, command, args, url, onSaved]);
+  }, [isEdit, server, slug, name, description, transport, command, args, url, envFields, onSaved]);
 
   return (
     <Modal
@@ -397,6 +425,85 @@ function McpServerFormModal({
             />
           </div>
         )}
+
+        {/* Environment schema — field keys declared for the worker to resolve */}
+        <div>
+          <Label className="block mb-1.5">Credential Fields</Label>
+          <p className="text-xs text-gray-500 dark:text-gray-400">
+            Field keys are declared here; values are never stored. The worker resolves each key at
+            runtime from <code>NENJO_MCP_{"{NAME}"}_{"{FIELD}"}</code> or{" "}
+            <code>~/.nenjo/credentials.toml</code>. A key like{" "}
+            <code>{"token"}</code> is sent as <code>Authorization: Bearer …</code>;{" "}
+            <code>header_&lt;name&gt;</code> injects a literal header.
+          </p>
+          <div className="mt-2 space-y-2">
+            {envFields.map((field, index) => (
+              <div key={index} className="flex items-center gap-2">
+                <div className="h-8 w-28 shrink-0">
+                  <Input
+                    className="h-8 w-full font-mono text-xs"
+                    value={field.key}
+                    placeholder="token"
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setEnvFields((prev) =>
+                        prev.map((row, i) => (i === index ? { ...row, key: next } : row)),
+                      );
+                    }}
+                  />
+                </div>
+                <div className="h-8 min-w-0 flex-1">
+                  <Input
+                    className="h-8 w-full text-xs"
+                    value={field.label}
+                    placeholder="Label shown in admin UI"
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setEnvFields((prev) =>
+                        prev.map((row, i) => (i === index ? { ...row, label: next } : row)),
+                      );
+                    }}
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setEnvFields((prev) =>
+                      prev.map((row, i) =>
+                        i === index ? { ...row, required: !row.required } : row,
+                      ),
+                    )
+                  }
+                  title={field.required ? "Required — click to make optional" : "Optional — click to make required"}
+                  className={`shrink-0 rounded-md border px-2 py-1 text-[10px] font-medium transition-colors ${
+                    field.required
+                      ? "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-900/40 dark:text-amber-300"
+                      : "theme-border theme-surface text-gray-500 dark:text-gray-400"
+                  }`}
+                >
+                  {field.required ? "Required" : "Optional"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEnvFields((prev) => prev.filter((_, i) => i !== index))}
+                  title="Remove field"
+                  className="shrink-0 rounded p-1 text-gray-300 hover:bg-red-50 hover:text-flag-red-500 dark:text-gray-600 dark:hover:bg-red-900/30 dark:hover:text-flag-red-400"
+                >
+                  <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+            ))}
+            <Button
+              variant="secondary"
+              className="h-8 text-xs"
+              onClick={() => setEnvFields((prev) => [...prev, { key: "", label: "", required: false }])}
+            >
+              + Add field
+            </Button>
+          </div>
+        </div>
 
         {/* Actions */}
         <div className="flex justify-end gap-3 pt-2">
