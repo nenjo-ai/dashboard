@@ -129,6 +129,7 @@ export function McpServersSection() {
 
       {/* Create / Edit Modal */}
       <McpServerFormModal
+        key={editServer?.id ?? (showCreate ? "new" : "idle")}
         open={showCreate || !!editServer}
         server={editServer}
         onClose={() => {
@@ -277,9 +278,6 @@ function McpServerFormModal({
   );
   const [saving, setSaving] = useState(false);
 
-  // Reset form when server changes
-  const serverKey = server?.id ?? "new";
-
   const handleSave = useCallback(async () => {
     setSaving(true);
     try {
@@ -323,7 +321,6 @@ function McpServerFormModal({
 
   return (
     <Modal
-      key={serverKey}
       open={open}
       onClose={onClose}
       title={isEdit ? "Edit MCP Server" : "Add MCP Server"}
