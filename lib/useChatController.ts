@@ -218,6 +218,38 @@ async function materializeChatMessagePage(
   );
 }
 
+/**
+ * Derive the latest context-window reading from persisted trace summaries.
+ * Uses the most recent run (by started_at) with a reported context percent.
+ */
+function latestContextUsageFromSummaries(
+  summaries: ChatTraceSummary[] | undefined,
+): ChatContextUsage | undefined {
+  let latest: ChatTraceSummary | undefined;
+  for (const summary of summaries ?? []) {
+    if (summary.latest_context_percent_used == null) continue;
+    if (!latest || summary.started_at > latest.started_at) {
+      latest = summary;
+    }
+  }
+  if (
+    !latest ||
+    latest.latest_context_used_tokens == null ||
+    latest.latest_context_window_tokens == null
+  ) {
+    return undefined;
+  }
+  return {
+    usedTokens: latest.latest_context_used_tokens,
+    windowTokens: latest.latest_context_window_tokens,
+    percentUsed: Math.min(
+      100,
+      Math.max(0, Math.trunc(latest.latest_context_percent_used!)),
+    ),
+    source: "reported",
+  };
+}
+
 function isClearSnapshot(
   snapshot: ChatStreamSnapshot | ChatStreamClearSnapshot,
 ): snapshot is ChatStreamClearSnapshot {
@@ -1186,6 +1218,11 @@ export function useChatController(
     // only authority allowed to restore active work for the new conversation.
     dispatchLiveTurn({ type: "reset" });
 
+    // Reset the session context-usage meter; hydration refills it from
+    // persisted trace summaries.
+    liveContextUsageRef.current = undefined;
+    setLiveContextUsage(undefined);
+
     // Clear the response ref so stray tokens from the old role don't bleed in
     responseIdRef.current = null;
     currentRequestIdRef.current = null;
@@ -1243,6 +1280,11 @@ export function useChatController(
         } else {
           // API returns newest-first (DESC), reverse for oldest-first display
           const loaded = await materializeChatMessagePage(page);
+          const hydrated = latestContextUsageFromSummaries(page.trace_summaries);
+          if (hydrated && liveContextUsageRef.current == null) {
+            liveContextUsageRef.current = hydrated;
+            setLiveContextUsage(hydrated);
+          }
           if (fetchId !== historyFetchIdRef.current) return;
           const loadedWithEnvelopes = await hydrateRunEnvelopeLinks(loaded);
           if (fetchId !== historyFetchIdRef.current) return;
@@ -2150,8 +2192,6 @@ export function useChatController(
           }
 
           case "RunFailed": {
-            liveContextUsageRef.current = undefined;
-            setLiveContextUsage(undefined);
             const data = streamEvent.data as {
               code?: string;
               message?: string;
@@ -2193,8 +2233,6 @@ export function useChatController(
           }
 
           case "RunCancelled": {
-            liveContextUsageRef.current = undefined;
-            setLiveContextUsage(undefined);
             streamWorkQueueRef.current.enqueue(async () => {
               cancelDraftRender();
               activeRunStatusRef.current = "cancelled";
@@ -2228,8 +2266,6 @@ export function useChatController(
           }
 
           case "RunCompleted": {
-            liveContextUsageRef.current = undefined;
-            setLiveContextUsage(undefined);
             streamWorkQueueRef.current.enqueue(async () => {
               activeRunStatusRef.current = "completed";
               dispatchLiveTurn({ type: "phase_changed", phase: "finalizing" });
@@ -2769,6 +2805,11 @@ export function useChatController(
           );
           if (hasPersistedResponse || terminalTraceRun) {
             const loaded = await materializeChatMessagePage(page, true);
+            const hydrated = latestContextUsageFromSummaries(page.trace_summaries);
+            if (hydrated && liveContextUsageRef.current == null) {
+              liveContextUsageRef.current = hydrated;
+              setLiveContextUsage(hydrated);
+            }
             if (cancelled) return;
             const loadedWithEnvelopes = await hydrateRunEnvelopeLinks(loaded);
             if (cancelled) return;
@@ -3247,6 +3288,11 @@ export function useChatController(
             targetType,
           );
           const loaded = await materializeChatMessagePage(page, true);
+          const hydrated = latestContextUsageFromSummaries(page.trace_summaries);
+          if (hydrated && liveContextUsageRef.current == null) {
+            liveContextUsageRef.current = hydrated;
+            setLiveContextUsage(hydrated);
+          }
           const loadedWithEnvelopes = await hydrateRunEnvelopeLinks(loaded);
           setMessages((prev) => mergeLoadedMessages(loadedWithEnvelopes, prev));
           setHasMore(page.has_more);

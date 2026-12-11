@@ -412,6 +412,11 @@ test("local cancellation settles the rendered assistant draft and trace", () => 
   );
 });
 
+test("context usage survives session reload via history hydration", () => {
+  assert.match(hookSource, /latestContextUsageFromSummaries/);
+  assert.match(hookSource, /hydrated && liveContextUsageRef\.current == null/);
+});
+
 test("context usage is surfaced live, in the footer, and hydrated from history", () => {
   assert.match(hookSource, /case "ContextUsage"/);
   assert.match(hookSource, /contextUsage: liveContextUsage/);
