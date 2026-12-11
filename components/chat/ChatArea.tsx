@@ -27,6 +27,7 @@ import {
   fetcher,
 } from "@/lib/api";
 import { useChat } from "@/lib/useChat";
+import { ContextUsageMeter } from "@/components/chat/ContextUsageMeter";
 import { decryptContentPayload } from "@/lib/cryptoContent";
 import { toast } from "@/lib/toast";
 import { useAppAuth } from "@/components/auth/AppAuth";
@@ -837,6 +838,7 @@ export function ChatArea({
     lifecycle,
     activeRunTrace,
     isLoadingHistory,
+    contextUsage,
     hasMore,
     isLoadingMore,
     loadMore,
@@ -2046,6 +2048,7 @@ export function ChatArea({
     if (isMobile) {
       return (
         <>
+          {contextUsage ? <ContextUsageMeter usage={contextUsage} /> : null}
           {isLoadingMore && (
             <div className="flex justify-center py-2">
               <span className="text-xs text-gray-400">
@@ -2078,6 +2081,7 @@ export function ChatArea({
 
     return (
       <div className="mx-auto flex w-full max-w-[48rem] flex-col gap-6">
+        {contextUsage ? <ContextUsageMeter usage={contextUsage} /> : null}
         {isLoadingMore && (
           <div className="flex justify-center py-2">
             <span className="text-xs text-gray-400">
@@ -2130,6 +2134,7 @@ export function ChatArea({
     isLoadingHistory,
     displayMessages,
     isMobile,
+    contextUsage,
     agentId,
     activeAgent,
     handleSwitchAgent,

@@ -282,6 +282,18 @@ export function traceActivitySummary(trace: RunTrace): TraceActivitySummary {
   const abilityCount = spans.filter(
     (span) => span.kind === "ability" || span.kind === "async_operation",
   ).length;
+  const aiCompactions = spans.filter(
+    (span) =>
+      span.kind === "message" &&
+      typeof span.text === "string" &&
+      span.text.startsWith("AI-compaction applied"),
+  ).length;
+  const plainCompactions = spans.filter(
+    (span) =>
+      span.kind === "message" &&
+      typeof span.text === "string" &&
+      span.text.startsWith("Compaction applied"),
+  ).length;
   const status = activeTool ? toolActivityLabel(activeTool) : tracePhaseLabel(trace.phase);
   const detailParts: string[] = [];
   if (tools.length > 0) {
@@ -295,6 +307,15 @@ export function traceActivitySummary(trace: RunTrace): TraceActivitySummary {
   if (abilityCount > 0) {
     detailParts.push(
       `${abilityCount} ${abilityCount === 1 ? "operation" : "operations"}`,
+    );
+  }
+  if (aiCompactions > 0) {
+    detailParts.push(
+      `${aiCompactions} AI compaction${aiCompactions === 1 ? "" : "s"}`,
+    );
+  } else if (plainCompactions > 0) {
+    detailParts.push(
+      `${plainCompactions} compaction${plainCompactions === 1 ? "" : "s"}`,
     );
   }
   const detail = detailParts.join(" · ") || undefined;

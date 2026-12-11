@@ -351,6 +351,29 @@ export function reduceRunTrace(
           completedAt: now,
         }),
       };
+    case "CompactionApplied": {
+      const level = event.data.level ?? "unknown";
+      const ai = event.data.ai_assisted === true;
+      const percent = Number(event.data.percent_used ?? NaN);
+      const percentText = Number.isFinite(percent) ? ` · ${percent}% of window used` : "";
+      const text = ai
+        ? `AI-compaction applied (${level}): ${event.data.messages_before} → ${event.data.messages_after} messages${percentText}`
+        : `Compaction applied (${level}): ${event.data.messages_before} → ${event.data.messages_after} messages${percentText}`;
+      return {
+        ...trace,
+        spans: appendOrReplaceSpan(trace.spans, {
+          kind: "message",
+          id: `compaction:${now}`,
+          status: "completed",
+          role: ai ? "assistant" : "system",
+          text,
+          startedAt: now,
+          completedAt: now,
+        }),
+      };
+    }
+    case "ContextUsage":
+      return trace;
     case "ModelRequestCompleted": {
       const spans = withSpan(trace.spans, event.data.request_id, (span) => ({
         ...span,
