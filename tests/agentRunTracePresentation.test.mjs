@@ -183,6 +183,31 @@ test("persisted activity metrics render before the S3 trace is opened", () => {
   });
 });
 
+test("AI-compaction spans surface in the activity detail", () => {
+  const summary = traceActivitySummary({
+    id: "run-1",
+    sessionId: "session-1",
+    source: "chat",
+    phase: "completed",
+    startedAt: "2026-01-01T00:00:00.000Z",
+    completedAt: "2026-01-01T00:00:02.400Z",
+    spans: [
+      tool("tool-1", "list_agents"),
+      {
+        kind: "message",
+        id: "compaction-1",
+        role: "assistant",
+        text: "AI-compaction applied (history_summarized): 30 → 12 messages · 23% of window used",
+        status: "completed",
+        startedAt: "2026-01-01T00:00:01.000Z",
+        completedAt: "2026-01-01T00:00:01.100Z",
+      },
+    ],
+  });
+
+  assert.equal(summary.detail, "1 tool call · 1 AI compaction");
+});
+
 test("persisted total run time remains authoritative after S3 details load", () => {
   const reconstructedTrace = {
     id: "run-1",
