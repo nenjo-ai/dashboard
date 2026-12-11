@@ -17,6 +17,8 @@ export const canonicalLifecycleEventTypes = [
   "AssistantReasoningDelta",
   "ModelRequestCompleted",
   "MessageCompacted",
+  "CompactionApplied",
+  "ContextUsage",
   "ToolCallStarted",
   "ToolCallUpdated",
   "ToolOutputDelta",

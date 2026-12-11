@@ -229,6 +229,22 @@ export const ChatMessageBubble = memo(function ChatMessageBubble({
             </AnimatePresence>
           ) : null}
           {!isUser &&
+          message.contextPercent !== undefined ? (
+            <span
+              className={cn(
+                "text-[10px] tabular-nums",
+                message.contextPercent >= 95
+                  ? "text-red-500 dark:text-red-400"
+                  : message.contextPercent >= 85
+                    ? "text-amber-600 dark:text-amber-400"
+                    : "text-gray-400",
+              )}
+              title="Percent of the model context window consumed"
+            >
+              · {message.contextPercent}% context
+            </span>
+          ) : null}
+          {!isUser &&
           (message.inputTokens !== undefined ||
             message.outputTokens !== undefined) ? (
             <span className="text-[10px] text-gray-400 tabular-nums">

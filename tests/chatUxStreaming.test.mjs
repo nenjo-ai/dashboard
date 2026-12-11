@@ -412,6 +412,16 @@ test("local cancellation settles the rendered assistant draft and trace", () => 
   );
 });
 
+test("context usage is surfaced live, in the footer, and hydrated from history", () => {
+  assert.match(hookSource, /case "ContextUsage"/);
+  assert.match(hookSource, /contextUsage: liveContextUsage/);
+  assert.match(hookSource, /latest_context_percent_used/);
+  assert.match(bubbleSource, /message\.contextPercent/);
+  assert.match(areaSource, /ContextUsageMeter/);
+  assert.match(streamingSource, /compaction_applied: "CompactionApplied"/);
+  assert.match(streamingSource, /context_usage: "ContextUsage"/);
+});
+
 test("final assistant usage is visible in the message footer", () => {
   assert.match(hookSource, /inputTokens: data\.total_input_tokens/);
   assert.match(hookSource, /outputTokens: data\.total_output_tokens/);

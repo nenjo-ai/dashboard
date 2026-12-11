@@ -117,6 +117,24 @@ const adapterSamples = {
   ToolCallUpdated: { run_id: "run-1", call_id: "tool-1" },
   ModelRequestCompleted: { run_id: "run-1", request_id: "model-1" },
   MessageCompacted: { run_id: "run-1", messages_before: 20, messages_after: 8 },
+  CompactionApplied: {
+    run_id: "run-1",
+    level: "history_summarized",
+    ai_assisted: true,
+    messages_before: 30,
+    messages_after: 12,
+    estimated_tokens_before: 400000,
+    estimated_tokens_after: 120000,
+    percent_used: 23,
+  },
+  ContextUsage: {
+    run_id: "run-1",
+    request_id: "model-1",
+    used_tokens: 400000,
+    window_tokens: 524265,
+    percent_used: 76,
+    source: "reported",
+  },
   ToolCallStarted: toolStarted().data,
   ToolOutputDelta: {
     run_id: "run-1",
@@ -391,6 +409,46 @@ const renderCases = [
       assert.equal(trace.phase, "idle");
       assert.equal(trace.spans.at(-1).kind, "model");
       assert.equal(trace.spans.at(-1).status, "completed");
+    },
+  },
+  {
+    eventType: "ContextUsage",
+    events: [
+      runStarted(),
+      {
+        event_type: "ContextUsage",
+        data: {
+          run_id: "run-1",
+          request_id: "model-1",
+          used_tokens: 400000,
+          window_tokens: 524265,
+          percent_used: 76,
+          source: "reported",
+        },
+      },
+    ],
+    assertTrace(trace) {
+      assert.equal(trace.spans.length, 0);
+    },
+  },
+  {
+    eventType: "CompactionApplied",
+    events: [
+      runStarted(),
+      {
+        event_type: "CompactionApplied",
+        data: {
+          level: "history_summarized",
+          ai_assisted: true,
+          messages_before: 30,
+          messages_after: 12,
+          percent_used: 23,
+        },
+      },
+    ],
+    assertTrace(trace) {
+      assert.equal(trace.spans.at(-1).kind, "message");
+      assert.match(trace.spans.at(-1).text, /AI-compaction applied/);
     },
   },
   {

@@ -128,6 +128,7 @@ import {
   type ChatPhase,
 } from "./chat/types";
 import type {
+  ChatContextUsage,
   ChatMessage,
   ChatMessagePage,
   ChatSession,
@@ -163,6 +164,8 @@ function attachPersistedTraceSummary(
     ...message,
     inputTokens: summary.input_tokens,
     outputTokens: summary.output_tokens,
+    contextPercent:
+      summary.latest_context_percent_used ?? undefined,
     activitySummary: {
       status: summary.status,
       startedAt: summary.started_at,
@@ -649,6 +652,10 @@ export function useChatController(
   const { currentUser, userId } = useCurrentUser();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [activeRunTrace, setActiveRunTrace] = useState<RunTrace | undefined>();
+  const [liveContextUsage, setLiveContextUsage] = useState<
+    ChatContextUsage | undefined
+  >(undefined);
+  const liveContextUsageRef = useRef<ChatContextUsage | undefined>(undefined);
   const activeRunTraceRef = useRef<RunTrace | undefined>(undefined);
   const lastRunTraceRef = useRef<RunTrace | undefined>(undefined);
   const activeRunEnvelopeIdRef = useRef<string | undefined>(undefined);
@@ -2027,6 +2034,34 @@ export function useChatController(
             break;
           }
 
+          case "ContextUsage": {
+            const data = streamEvent.data as {
+              used_tokens?: number;
+              window_tokens?: number;
+              percent_used?: number;
+              source?: string;
+            };
+            const usedTokens = Number(data.used_tokens ?? NaN);
+            const windowTokens = Number(data.window_tokens ?? NaN);
+            const percentUsed = Number(data.percent_used ?? NaN);
+            if (
+              Number.isFinite(usedTokens) &&
+              Number.isFinite(windowTokens) &&
+              Number.isFinite(percentUsed) &&
+              windowTokens > 0
+            ) {
+              const usage = {
+                usedTokens,
+                windowTokens,
+                percentUsed: Math.min(100, Math.max(0, Math.trunc(percentUsed))),
+                source: data.source ?? "estimated",
+              };
+              liveContextUsageRef.current = usage;
+              setLiveContextUsage(usage);
+            }
+            break;
+          }
+
           case "AssistantMessageFinalized": {
             const data = streamEvent.data as {
               message_id?: string;
@@ -2093,6 +2128,7 @@ export function useChatController(
                   runStatus: "completed",
                   inputTokens: data.total_input_tokens,
                   outputTokens: data.total_output_tokens,
+                  contextPercent: liveContextUsageRef.current?.percentUsed,
                   reasoning,
                   isLiveDraft: false,
                 };
@@ -2114,6 +2150,8 @@ export function useChatController(
           }
 
           case "RunFailed": {
+            liveContextUsageRef.current = undefined;
+            setLiveContextUsage(undefined);
             const data = streamEvent.data as {
               code?: string;
               message?: string;
@@ -2155,6 +2193,8 @@ export function useChatController(
           }
 
           case "RunCancelled": {
+            liveContextUsageRef.current = undefined;
+            setLiveContextUsage(undefined);
             streamWorkQueueRef.current.enqueue(async () => {
               cancelDraftRender();
               activeRunStatusRef.current = "cancelled";
@@ -2188,6 +2228,8 @@ export function useChatController(
           }
 
           case "RunCompleted": {
+            liveContextUsageRef.current = undefined;
+            setLiveContextUsage(undefined);
             streamWorkQueueRef.current.enqueue(async () => {
               activeRunStatusRef.current = "completed";
               dispatchLiveTurn({ type: "phase_changed", phase: "finalizing" });
@@ -3859,6 +3901,7 @@ export function useChatController(
     lifecycle,
     activeTools,
     status,
+    contextUsage: liveContextUsage,
     isLoadingHistory,
     hasMore,
     isLoadingMore,

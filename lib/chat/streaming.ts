@@ -124,6 +124,8 @@ const EVENT_TYPE_MAP: Record<string, string> = {
   domain_entered: "DomainEntered",
   domain_exited: "DomainExited",
   message_compacted: "MessageCompacted",
+  compaction_applied: "CompactionApplied",
+  context_usage: "ContextUsage",
   paused: "Paused",
   resumed: "Resumed",
 };

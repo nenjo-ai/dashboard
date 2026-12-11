@@ -243,6 +243,30 @@ export type AgentLifecycleEvent =
       };
     }
   | {
+      event_type: "CompactionApplied";
+      data: {
+        run_id?: string;
+        level: string;
+        ai_assisted: boolean;
+        messages_before: number;
+        messages_after: number;
+        estimated_tokens_before: number;
+        estimated_tokens_after: number;
+        percent_used?: number;
+      };
+    }
+  | {
+      event_type: "ContextUsage";
+      data: {
+        run_id?: string;
+        request_id: string;
+        used_tokens: number;
+        window_tokens: number;
+        percent_used: number;
+        source: string;
+      };
+    }
+  | {
       event_type: "ToolCallStarted";
       data: {
         run_id?: string;

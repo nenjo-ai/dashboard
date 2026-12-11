@@ -163,12 +163,23 @@ export interface ExecutionDetails extends ExecutionRun {
   trace_summary: AgentTraceSummary;
 }
 
+// ── context window usage ──────────────────────────────────────────────────
+export interface ChatContextUsage {
+  usedTokens: number;
+  windowTokens: number;
+  percentUsed: number;
+  source: string;
+}
+
 export interface AgentTraceMetrics {
   tool_call_count: number;
   operation_count: number;
   input_tokens: number;
   output_tokens: number;
   truncated: boolean;
+  latest_context_used_tokens?: number | null;
+  latest_context_window_tokens?: number | null;
+  latest_context_percent_used?: number | null;
 }
 
 export interface AgentTraceSummary extends AgentTraceMetrics {
@@ -513,6 +524,9 @@ export interface ChatMessage {
   retryable?: boolean;
   inputTokens?: number;
   outputTokens?: number;
+  /** Percent of the model context window consumed as of the last
+      context_usage frame (live) or trace summary (history). */
+  contextPercent?: number;
   activitySummary?: ChatActivitySummary;
   /**
    * Thinking tokens for this turn. Client-only: live turns accumulate from
